@@ -26,6 +26,8 @@
     <false/>
     <key>NSCameraUsageDescription</key>
     <string>青禾账本使用相机拍摄消费小票，并只在设备本机识别金额、日期和分类。</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>青禾账本只读取你主动选择的一张消费小票或支付截图，在本机识别并保存，不会上传或扫描整个相册。</string>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>
@@ -43,4 +45,3 @@
     <string>Light</string>
 </dict>
 </plist>
-

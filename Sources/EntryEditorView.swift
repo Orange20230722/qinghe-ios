@@ -274,7 +274,5 @@ private struct DatePickerSheet: View {
                 Spacer(minLength: 0)
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 }

@@ -1,6 +1,6 @@
-# 青禾账本 iOS 16 · SwiftUI 毛玻璃版（源码工程）
+# 青禾账本 iOS 15.4+ · SwiftUI 毛玻璃版（源码工程）
 
-这是与 Android「青禾账本 1.0.0」功能对应的 iOS 原生工程，为自用、离线、iOS 16+ / arm64 / TrollStore 安装设计。**本工程是待在 macOS 上首次编译的源码，不是已完成签名的 IPA。**
+这是与 Android「青禾账本 1.0.0」功能对应的 iOS 原生工程，为自用、离线、iOS 15.4+ / arm64 / TrollStore 安装设计。**本工程源码与构建工作流已在 GitHub macOS runner 实际编译、通过 XCTest 并生成过 IPA；真机首次安装时发现手头设备实际是 iOS 15.4，已做下面的兼容修复，修复版需重新云端构建确认。**
 
 ## 为什么需要 GitHub Actions
 
@@ -8,7 +8,7 @@
 
 1. `brew install xcodegen`，用 `project.yml` 生成 `.xcodeproj`；
 2. 在 iPhone 模拟器跑 XCTest；
-3. `xcodebuild` 用 Release SDK 编译 arm64、deployment target iOS 16.0，关闭代码签名；
+3. `xcodebuild` 用 Release SDK 编译 arm64、deployment target iOS 15.4，关闭代码签名；
 4. 生成 `output/Payload/QingheLedger.app` 并 zip 成 `QingheLedger-1.0.0-unsigned.ipa`；
 5. 上传 Actions Artifact 供 Windows 浏览器下载。
 
@@ -49,21 +49,21 @@ cp -R build-release/Build/Products/Release-iphoneos/QingheLedger.app output/Payl
 ## 功能
 
 - **拍照记账**：`UIImagePickerController(sourceType: .camera)` → 照片保存应用私有 Application Support/receipts → Vision OCR → 编辑确认。
-- **相册识别**：`PhotosPicker`（系统选择器，不读取整个相册库）→ 同样 OCR。
+- **相册识别**：`UIImagePickerController(sourceType: .photoLibrary)`，只读取用户选中的一张；不再导入 iOS16 才有的 `PhotosUI.PhotosPicker` / `CoreTransferable`。
 - **手动记账**：金额、日期、11种分类、备注。
 - **本地 OCR**：Apple `VNRecognizeTextRequest` `.accurate`，`zh-Hans` + `en-US`，`usesLanguageCorrection = true`。无需网络、API Key 或第三方模型；OCR 文字、排序与保存的图片方向先在设备端归一。
 - **规则解析**：Swift 1:1 移植已验证的金额/日期/分类/商户规则：合计/实付优先、原价/优惠/找零降权；日期标签优先/跨年短日期；11类关键词透明分类；金额缺失就提示手动补全，结果永远先给确认页修改。
 - **明细与筛选**：月/日支出摘要、按日期分组、按11种类型横向筛选、编辑/删除、空状态。
 - **本周/本月统计**：周一至周日/自然月、前后周期、未来禁用；周期总支出/笔数/日均；周每日柱与月每日柱；分类金额、占比、笔数、进度条。
 - **私有存储**：Codable 账目写 `Application Support/QingheLedger/ledger.json`；照片保存在相邻 receipts/，只引用相对文件名；整文件原子写入 + `.completeFileProtectionUntilFirstUserAuthentication`。无网络、账号、广告、统计SDK、云同步、第三方库。删除账目同时删自己的票据；取消未保存的识别照片同样删除。
-- **iOS 27 毛玻璃风近似**：iOS16 没有未来系统的 Liquid Glass API，本工程用 `.ultraThinMaterial`、多层半透明染色、白色渐变高光描边、大圆角与柔和阴影做原创玻璃质感；全屏柔和青/香槟/紫光背景，浮动玻璃胶囊底部导航，不调用私有 API、不依赖越狱、没有复制 Apple 图标/资源。
+- **iOS 27 毛玻璃风近似**：iOS 15.4 没有未来系统的 Liquid Glass API，本工程用 iOS15 可用的 `.ultraThinMaterial`、多层半透明染色、白色渐变高光描边、大圆角与柔和阴影做原创玻璃质感；全屏柔和青/香槟/紫光背景，浮动玻璃胶囊底部导航，不调用私有 API、不依赖越狱、没有复制 Apple 图标/资源。已移除 iOS16-only 的 PhotosPicker、Transferable、`.presentationDetents`、`.presentationDragIndicator`。
 
 ## 目录
 
 ```text
 project.yml                   XcodeGen 配置（arm64 iPhone, deployment target 16.0）
 .github/workflows/build-ios.yml  macOS 自动编译/测试/打包/上传 Artifact
-Resources/Info.plist          显示名青禾账本、相机用途说明、仅竖屏、无网络配置
+Resources/Info.plist          显示名青禾账本、相机/相册用途说明、仅竖屏、无网络配置
 Resources/Assets.xcassets     原创绿色小票+金币 AppIcon（9个尺寸）
 Sources/Models.swift          账目/分类/统计数据类型
 Sources/Money.swift           文本归一与 Int 分金额解析/格式化
@@ -79,10 +79,22 @@ Sources/QingheLedgerApp.swift App入口、ContentView、玻璃Tab栏、识别中
 Tests/QingheLedgerTests.swift 15个 XCTest（金额/收据/周月统计）
 ```
 
+## 真机崩溃修复记录（1.0.0 兼容修订）
+
+第一次云构建（macos-15 arm64 pool）连续两次没拿到 runner；切换到 `macos-15-intel` 后 #2 成功，XCTest 与 Release 编译全部通过。TrollStore 安装后首次打开闪退。真机日志（iPhone OS **15.4 (19E241)**，不是原先以为的 iOS16）：
+
+```text
+Termination Reason: DYLD, Library missing
+Library not loaded: /System/Library/Frameworks/CoreTransferable.framework/CoreTransferable
+Reason: tried ... CoreTransferable.framework/CoreTransferable (no such file)
+```
+
+根因：`PhotosPickerItem.loadTransferable` 链接了 iOS16 才存在的 CoreTransferable；旧工程 deployment target 16.0。修订：最低版本改15.4（XcodeGen deployment target、IPHONEOS_DEPLOYMENT_TARGET、测试target）；移除 PhotosUI/CoreTransferable/PhotosPicker 与 onChange，改用 UIImagePickerController 相册选择；Info.plist 增加 NSPhotoLibraryUsageDescription；移除 iOS16 专用 sheet detents/dragIndicator。修复版首次重新编译需在 Actions 成功并重新安装验证，尚未获得修复版真机日志。
+
 ## 测试与诚实边界
 
 - XCTest 共15个：Money格式/有效输入/非法输入3；餐饮/超市/支付截图/跨年短日期/折扣对抗/日期标签/空文本/11类与全角8；周跨年/周汇总排序/月汇总/周期换算等4（合计15）。测试和 App 目标在 XcodeGen scheme 中。
-- **本工程在 Windows 上编写，当前环境没有 Swift/iOS SDK，未执行 `xcodegen`、`xcodebuild` 或 XCTest，也未生成 IPA。** GitHub Actions macOS 第一次跑可能需要修 Swift/Xcode 版本兼容问题。无法保证一次编译即通过，也不能把源码包冒充可安装 App。
+- **本工程在 Windows 上编写，当前环境没有 Swift/iOS SDK；实际 `xcodegen`、模拟器 XCTest、arm64 Release 编译、IPA打包由 GitHub Actions 的 macos-15-intel 完成并通过。** 15.4 兼容修订仍需新的云端构建验证；无法用 Windows 本地测试。
 - GitHub 云端 runner 的模拟器/系统版本可能更新；若测试模拟器查询失败，App Release 编译通常仍可单独运行。不要修改 `CODE_SIGNING_ALLOWED=NO` 为自动签名（没有 Apple 开发者证书）。
-- TrollStore 只负责安装未签名 App；它不改变 iOS 权限模型。相机仍会弹出系统权限请求；系统选择器等标准隐私规则照常。iOS16 上 TrollStore 的具体支持范围取决于机型的 iOS 小版本，安装前自行确认。
+- TrollStore 只负责安装未签名 App；它不改变 iOS 权限模型。相机和相册仍会弹出系统权限请求；标准隐私规则照常。TrollStore 的具体支持范围取决于机型的 iOS 小版本，安装前自行确认。
 - 首次真机需验证：相机调用、Vision 识别准确度、分类解析、编辑/保存/删除、JSON 持久化、XCTest 是否全绿。OCR 对褪色热敏纸/手写/反光可能失败，失败页允许保留照片手动填写。

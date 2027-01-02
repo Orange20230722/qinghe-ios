@@ -1,5 +1,4 @@
 import SwiftUI
-import PhotosUI
 
 private struct DayGroup: Identifiable {
     let date: Date
@@ -9,8 +8,8 @@ private struct DayGroup: Identifiable {
 
 struct HomeView: View {
     @EnvironmentObject var store: LedgerStore
-    @Binding var selectedPhoto: PhotosPickerItem?
     let onCamera: () -> Void
+    let onGallery: () -> Void
     @State private var selectedCategory: ExpenseCategory?
 
     private let calendar = LedgerCalendar.current
@@ -167,7 +166,7 @@ struct HomeView: View {
             }
             .buttonStyle(GlassPrimaryButtonStyle())
             HStack(spacing: 10) {
-                PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
+                Button(action: onGallery) {
                     SecondaryActionLabel(title: "相册识别", icon: "photo.on.rectangle.angled")
                 }
                 .buttonStyle(.plain)

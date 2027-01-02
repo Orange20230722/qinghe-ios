@@ -1,5 +1,4 @@
 import SwiftUI
-import PhotosUI
 import UIKit
 
 @main
@@ -25,7 +24,7 @@ struct ContentView: View {
     @EnvironmentObject private var store: LedgerStore
     @State private var tab: HomeTab = .ledger
     @State private var showCamera = false
-    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var showLibrary = false
 
     var body: some View {
         ZStack {
@@ -59,6 +58,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showCamera) {
             CameraPicker(
+                sourceType: .camera,
                 onImage: { image in
                     showCamera = false
                     store.startRecognition(image: image)
@@ -67,21 +67,16 @@ struct ContentView: View {
             )
             .ignoresSafeArea()
         }
-        .onChange(of: selectedPhoto) { item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                    await MainActor.run {
-                        selectedPhoto = nil
-                        store.startRecognition(image: image)
-                    }
-                } else {
-                    await MainActor.run {
-                        selectedPhoto = nil
-                        store.showToast("这张图片无法读取，请换一张")
-                    }
-                }
-            }
+        .sheet(isPresented: $showLibrary) {
+            CameraPicker(
+                sourceType: .photoLibrary,
+                onImage: { image in
+                    showLibrary = false
+                    store.startRecognition(image: image)
+                },
+                onCancel: { showLibrary = false }
+            )
+            .ignoresSafeArea()
         }
     }
 
@@ -89,14 +84,14 @@ struct ContentView: View {
         Group {
             if tab == .ledger {
                 HomeView(
-                    selectedPhoto: $selectedPhoto,
                     onCamera: {
                         if UIImagePickerController.isSourceTypeAvailable(.camera) {
                             showCamera = true
                         } else {
                             store.showToast("此设备没有可用相机，请从相册选择")
                         }
-                    }
+                    },
+                    onGallery: { showLibrary = true }
                 )
             } else {
                 StatsView()
@@ -225,6 +220,7 @@ struct RecognitionOverlayView: View {
 }
 
 struct CameraPicker: UIViewControllerRepresentable {
+    var sourceType: UIImagePickerController.SourceType = .camera
     let onImage: (UIImage) -> Void
     let onCancel: () -> Void
 
@@ -232,8 +228,8 @@ struct CameraPicker: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        picker.cameraCaptureMode = .photo
+        picker.sourceType = sourceType
+        if sourceType == .camera { picker.cameraCaptureMode = .photo }
         picker.allowsEditing = false
         picker.delegate = context.coordinator
         return picker
